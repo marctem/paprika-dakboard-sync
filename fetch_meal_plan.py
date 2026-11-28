@@ -30,8 +30,10 @@ JSON_OUTPUT_FILE = "meal-plan.json"
 HTML_OUTPUT_FILE = "index.html"
 
 # GitHub Actions runners run in UTC, not your local time -- without this,
-# "today" (and therefore which row is highlighted/dimmed) would flip over
-# at midnight UTC, which is still evening/afternoon in most US timezones.
+# "today" (and therefore which Fri-Fri cycle gets fetched, plus the
+# footer's "Updated" time) would flip over at midnight UTC, which is still
+# evening/afternoon in most US timezones. The past/today row highlighting
+# doesn't use this -- it's done in the browser from the viewer's clock.
 # Seattle is America/Los_Angeles (Pacific Time); change this if you ever
 # move or want the page anchored to a different timezone.
 LOCAL_TIMEZONE = ZoneInfo("America/Los_Angeles")
@@ -70,11 +72,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </table>
   <div class="footer">Updated {generated_at}</div>
 </div>
+<script>
+// Highlight today / dim past days based on the viewer's clock at load
+// time (not when the page was generated), re-checked every minute so the
+// highlight rolls over at midnight even if the page isn't reloaded.
+function markDays() {{
+  var now = new Date();
+  var pad = function (n) {{ return (n < 10 ? "0" : "") + n; }};
+  var today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  document.querySelectorAll("tr[data-date]").forEach(function (row) {{
+    var d = row.getAttribute("data-date");
+    row.classList.toggle("past", d < today);
+    row.classList.toggle("today", d === today);
+  }});
+}}
+markDays();
+setInterval(markDays, 60000);
+</script>
 </body>
 </html>
 """
 
-ROW_TEMPLATE = """    <tr{row_class}>
+ROW_TEMPLATE = """    <tr data-date="{date}">
       <td class="day">{day}</td>
       {dinner_cell}
       {lunch_cell}
@@ -102,8 +121,10 @@ def _school_cell(names, error=None):
 
 def build_html(days: list, generated_at: datetime = None) -> str:
     """Render the day list as a fully self-contained, pre-rendered HTML
-    page -- no client-side fetch/JS needed, since Dakboard's Website/iframe
-    block just reloads this URL on whatever interval you set. Background
+    page -- no client-side fetch needed, since Dakboard's Website/iframe
+    block just reloads this URL on whatever interval you set. The only JS
+    is a tiny inline script that marks rows past/today from the browser's
+    own clock, so the highlight stays right between sync runs. Background
     is a faint green tint (95% transparent) rather than fully clear, so
     Dakboard's own wallpaper still shows through (also check the block's
     own Formatting tab in Dakboard is set to no background, since that's a
@@ -113,28 +134,11 @@ def build_html(days: list, generated_at: datetime = None) -> str:
 
     rows_html = "\n".join(
         ROW_TEMPLATE.format(
-            row_class=(
-                ' class="{}"'.format(
-                    " ".join(
-                        c
-                        for c, on in (("past", day["is_past"]), ("today", day["is_today"]))
-                        if on
-                    )
-                )
-                if day["is_past"] or day["is_today"]
-                else ""
-            ),
+            date=day["date"].isoformat(),
             day=escape(day["label"]),
             dinner_cell=_meal_cell(day["dinner"], "dinner", error=day.get("dinner_error")),
             lunch_cell=_meal_cell(day["lunch"], "lunch"),
-            # Past days drop the school lunch detail entirely (rather than
-            # showing it, now-irrelevant) so those rows compact down to a
-            # single line instead of staying tall from old entree lists.
-            school_cell=(
-                '<td class="meal school empty">–</td>'
-                if day["is_past"]
-                else _school_cell(day["school_lunch"], error=day.get("school_lunch_error"))
-            ),
+            school_cell=_school_cell(day["school_lunch"], error=day.get("school_lunch_error")),
         )
         for day in days
     )

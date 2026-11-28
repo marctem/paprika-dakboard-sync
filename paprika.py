@@ -181,8 +181,6 @@ def build_days(meals: list, today: datetime.date = None) -> list:
                 "label": d.strftime("%a %-m/%-d"),
                 "dinner": slot_text(d, DINNER_TYPE),
                 "lunch": slot_text(d, LUNCH_TYPE),
-                "is_today": d == today,
-                "is_past": d < today,
             }
         )
     return days

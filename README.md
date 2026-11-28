@@ -8,7 +8,7 @@ builds the page, and deploys it to GitHub Pages.
 ## What's in this folder
 
 - `fetch_meal_plan.py` — ties `paprika.py` and `nutrislice.py` together: fetches both, renders the page, writes `index.html` and `meal-plan.json`
-- `paprika.py` — Paprika Cloud Sync client: login, fetch meals, shape them into the current Fri-Thu cycle
+- `paprika.py` — Paprika Cloud Sync client: login, fetch meals, shape them into the current Fri-Fri cycle
 - `nutrislice.py` — Nutrislice client: fetch the school lunch menu, extract just the main-course entrees
 - `style.css` — the page's styling
 - `requirements.txt` — the one Python dependency (`requests`)
@@ -60,7 +60,7 @@ builds the page, and deploys it to GitHub Pages.
    something like 30-60 minutes.
 
 From here on, entering meals in Paprika is the only step — the dashboard
-updates itself within the hour.
+picks up changes on the next workflow run.
 
 ## Customizing the look
 
@@ -74,9 +74,13 @@ Current design:
   entrees only — sides/condiments are filtered out). An empty slot shows
   a muted "–". Other Paprika meal types (breakfast/snack) aren't shown on
   the page, though they're still in `meal-plan.json`.
-- One row per day of the current cycle, always all 7 days.
-- Past days are dimmed (`tr.past`), today is bolded with a green
-  background highlight (`tr.today`).
+- One row per day of the current cycle, always all 8 days (Friday through
+  the following Friday).
+- Past days are dimmed (`tr.past`) with their school lunch collapsed to a
+  "–", and today is bolded with a green background highlight
+  (`tr.today`). These classes are set by a small inline script from the
+  viewing device's clock when the page loads (and re-checked every
+  minute), so the highlight stays correct between workflow runs.
 - Background is a faint green tint (95% transparent) so Dakboard's own
   wallpaper mostly shows through. If you see a solid box instead, check
   the block's own Formatting tab in Dakboard — its background needs to be
@@ -94,19 +98,26 @@ Current design:
   things a public repo (and public Pages site) exposes are the generated
   meal names/dates and the script/workflow code, which contains no
   credentials.
-- **Friday-Thursday cycle window:** anchored to the calendar, not a
-  rolling window from "today" — it always shows the full Fri-Thu cycle,
-  and switches over automatically as soon as the calendar rolls to
-  Friday. Change `WEEK_ANCHOR_WEEKDAY` in `paprika.py` (Monday=0 ...
+- **Friday-Friday cycle window:** anchored to the calendar, not a
+  rolling window from "today" — it always shows the full cycle (Friday
+  through the following Friday, so the last row is a peek at next week),
+  and switches over automatically on the first run after the calendar
+  rolls to Friday. Change `WEEK_ANCHOR_WEEKDAY` in `paprika.py` (Monday=0 ...
   Sunday=6) if your planning day changes.
 - **Run frequency:** hourly (`cron: "0 * * * *"` in the workflow). Change
-  the cron expression if you want it faster or slower.
+  the cron expression if you want it faster or slower. GitHub treats
+  scheduled runs as best-effort, so in practice they can be delayed or
+  skipped by hours.
+- **Occasional failed runs** where only the "Deploy to GitHub Pages" step
+  fails are usually a transient GitHub Pages issue; the next run
+  typically succeeds without any changes.
 - **Both APIs are unofficial/reverse-engineered** (Paprika's Cloud Sync
   and Nutrislice's menu API) — there's no official public API for either.
-  If either service changes their backend, the workflow (or just the
-  School Lunch column) may start failing; check the Actions log.
+  If either service changes their backend, its column will start showing
+  errors.
+- **Fetch errors show up on the page itself** rather than failing the
+  run: a Paprika failure shows a "⚠ …" message in the Dinner column, and a
+  Nutrislice failure shows one in the School Lunch column for the affected
+  week. Each is also printed as a warning in the Actions log.
 - **If Paprika login fails**, double check the `PAPRIKA_EMAIL` /
   `PAPRIKA_PASSWORD` secrets match your Cloud Sync login exactly.
-- **If the School Lunch column goes empty**, a Nutrislice fetch failure
-  is logged as a warning but doesn't stop the rest of the page from
-  updating — check the Actions log first.

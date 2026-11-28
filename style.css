@@ -89,6 +89,17 @@ tr.past td.meal {
 tr.past td.meal.empty {
   color: #35373a;
 }
+/* Past days hide the school lunch detail (now irrelevant) and show a dash
+   instead, so those rows compact down to a single line. */
+tr.past td.school > * {
+  display: none;
+}
+tr.past td.school:not(.empty)::after {
+  content: "–";
+  color: #35373a;
+  font-weight: 400;
+  font-style: normal;
+}
 tr.today td {
   background: rgba(144, 238, 144, 0.5);
   font-weight: 700;
