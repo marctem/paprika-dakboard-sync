@@ -2,9 +2,10 @@ name: Sync Paprika Meal Plan
 
 on:
   schedule:
-    # Runs at the top of every hour. Edit the cron expression to change
-    # frequency (e.g. "0 */3 * * *" for every 3 hours).
-    - cron: "0 * * * *"
+    # Runs at 47 min past the hour to avoid top-of-the-hour congestion.
+    # Edit the cron expression to change frequency
+    # (e.g. "0 */3 * * *" for every 3 hours).
+    - cron: "47 * * * *"
   workflow_dispatch: {}   # lets you trigger it manually from the Actions tab
 
 permissions:
